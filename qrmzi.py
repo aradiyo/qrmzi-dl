@@ -18,10 +18,17 @@ import urllib.request
 UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 "
       "(KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1")
 OUT_DIR = os.path.expanduser("~/Documents/Qrmzi")
+LOG = os.path.join(OUT_DIR, "last-log.txt")
+os.makedirs(OUT_DIR, exist_ok=True)
+_log = open(LOG, "w", encoding="utf-8")
 
 
 def say(msg):
     print(msg, flush=True)
+    try:
+        _log.write(str(msg) + "\n"); _log.flush()
+    except Exception:
+        pass
 
 
 def fail(msg):
@@ -149,6 +156,7 @@ def choose(vs, want):
         k = input("اختر رقم الجودة [1]: ").strip() or "1"
         return vs[max(0, min(len(vs), int(k)) - 1)]
     except Exception:
+        say("(ما قدرت أسألك — بحمّل أعلى جودة)")
         return vs[0]
 
 
@@ -161,9 +169,15 @@ def title_of(page):
 
 
 def main():
-    args = sys.argv[1:]
-    url = args[0].strip() if args else input("الصق رابط الحلقة: ").strip()
-    want = (args[1].strip().lower() if len(args) > 1 else "ask").replace("p", "")
+    args = [a for a in sys.argv[1:] if a.strip()]
+    url = " ".join(args)
+    if not re.search(r"https?://", url):
+        try:
+            url = input("الصق رابط الحلقة: ").strip()
+        except Exception:
+            fail("ما وصلني رابط. شغّل الاختصار من زر المشاركة في Safari وأنت في صفحة الحلقة.")
+    q = [a for a in args if re.fullmatch(r"(\d{3,4}p?|best|ask)", a.strip().lower())]
+    want = (q[-1].strip().lower() if q else "ask").replace("p", "")
     m = re.search(r"https?://\S+", url)
     if not m:
         fail("هذا مو رابط.")
@@ -199,4 +213,13 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        say("args: " + repr(sys.argv[1:]))
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:
+        import traceback
+        say("خطأ غير متوقع: " + repr(e))
+        say(traceback.format_exc())
+        sys.exit(1)
